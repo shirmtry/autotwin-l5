@@ -9,7 +9,7 @@ from pathlib import Path
 from tools.validate import check
 
 from .design import DESIGNS, LINES, Branch, Bus, Design, Supply
-from .validate import validate
+from .validate import validate, validate_geometry
 
 ROOT = Path(__file__).parent
 SOURCE = {
@@ -298,6 +298,9 @@ def publish(design: Design, folder: Path, verify: bool) -> None:
     nodes = doc["electrical"]
     check(doc, "Electrical")
     validate({"id": design.vehicle}, nodes)
+    body = ROOT.parent / "mechanical" / (design.vehicle + ".json")
+    if body.is_file():
+        validate_geometry(nodes, json.loads(body.read_bytes())["mechanical"])
     content = encode(doc)
     path = folder / (design.vehicle + ".json")
     if verify:

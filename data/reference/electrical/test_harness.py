@@ -10,7 +10,7 @@ from tools.validate import KINDS, check
 
 from .design import DESIGNS
 from .generate import ROOT, build, encode, publish
-from .validate import validate
+from .validate import validate, validate_geometry
 
 CAR = {"id": "ref-sedan"}
 
@@ -161,3 +161,16 @@ def test_exact_check_never_rewrites(tmp_path: Path, nodes: list[dict]) -> None:
     with pytest.raises(ValueError, match="differs"):
         publish(DESIGNS[CAR["id"]], tmp_path, True)
     assert original == path.read_bytes()
+
+
+def test_physical_mapping_and_short_conductor(nodes: list[dict]) -> None:
+    fixture = [
+        {"id": key, "kind": "Part", "xyz_m": [0, 0, 0]}
+        for key in {node["details"]["part"] for node in nodes if "part" in node.get("details", {})}
+    ]
+    validate_geometry(nodes, fixture)
+    with pytest.raises(ValueError, match="missing mass owner"):
+        validate_geometry(nodes, [n for n in fixture if n["id"] != "m_loom"])
+    find(fixture, "m_compute_b")["xyz_m"] = [3, 0, 0]
+    with pytest.raises(ValueError, match="shorter than endpoint span"):
+        validate_geometry(nodes, fixture)

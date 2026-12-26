@@ -2,7 +2,7 @@
 
 from collections import Counter
 from itertools import pairwise
-from math import fsum, isfinite
+from math import dist, fsum, isfinite
 
 from tools.validate import check_ids, electrical_links
 
@@ -12,6 +12,33 @@ from .design import DESIGNS, LINES, Branch, Bus, Design
 AMPACITY = {0.35: 3, 0.5: 5, 1: 8, 1.5: 12, 2.5: 18, 4: 27, 6: 35}
 RESISTIVITY = 0.021  # Ω·mm²/m for the warm conductor in this model
 MAX_DROP_PCT = 5.0
+
+
+def validate_geometry(electrical: list[dict], mechanical: list[dict]) -> None:
+    """Every physical record must have mass ownership and every cut must reach both ends."""
+    parts = {n["id"]: n for n in mechanical if n["kind"] == "Part"}
+    devices = {n["id"]: n for n in electrical}
+    for node in electrical:
+        if (
+            node["kind"] not in {"Signal", "Bus", "Message"}
+            and node["details"].get("part") not in parts
+        ):
+            raise ValueError(f"{node['id']}: missing mass owner")
+
+    def position(pin: str) -> list[float]:
+        connector = devices[devices[pin]["connector"]]
+        device = devices[connector["device"]]
+        part = device["details"]["part"]
+        if device["kind"] == "Ground":
+            # The star terminals belong to the loom and mount on their respective panels.
+            part = "m_distribution_" + device["details"]["rail"]
+        return parts[part]["xyz_m"]
+
+    for node in electrical:
+        if node["kind"] == "Wire":
+            span = dist(position(node["a"]), position(node["b"]))
+            if node["length_m"] < span:
+                raise ValueError(f"{node['id']}: conductor shorter than endpoint span {span:.3f} m")
 
 
 def positive(record: dict, field: str) -> float:
