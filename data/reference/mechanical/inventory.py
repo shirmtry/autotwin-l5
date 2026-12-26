@@ -133,8 +133,8 @@ class Assembly:
                 "material": material,
                 "quantity": 1,
                 "mass_kg": mass,
-                "xyz_m": list(centre),
-                "size_m": list(size),
+                "xyz_m": [round(x, 6) for x in centre],
+                "size_m": [round(x, 6) for x in size],
                 "joint": "fastener" if isinstance(joint, Mount) else joint,
             }
         )
