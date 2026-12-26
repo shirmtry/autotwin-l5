@@ -6,9 +6,10 @@ from collections import Counter
 from itertools import pairwise
 from pathlib import Path
 
-from tools.validate import check, check_ids, electrical_links
+from tools.validate import check
 
 from .design import DESIGNS, LINES, Branch, Bus, Design, Supply
+from .validate import validate
 
 ROOT = Path(__file__).parent
 SOURCE = {
@@ -296,8 +297,7 @@ def publish(design: Design, folder: Path, verify: bool) -> None:
     doc = build(design)
     nodes = doc["electrical"]
     check(doc, "Electrical")
-    check_ids(nodes)
-    electrical_links(nodes)
+    validate({"id": design.vehicle}, nodes)
     content = encode(doc)
     path = folder / (design.vehicle + ".json")
     if verify:
