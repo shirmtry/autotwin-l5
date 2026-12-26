@@ -1,0 +1,130 @@
+dialog {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9;
+  width: min(620px, calc(100% - 28px));
+  max-height: min(86dvh, 850px);
+  border: 1px solid #3a5068;
+  border-radius: 13px;
+  background: #101b2a;
+  color: var(--text);
+  box-shadow: 0 22px 100px #000b;
+  padding: 0;
+  overflow: hidden;
+}
+dialog.wide {
+  width: min(910px, calc(100% - 28px));
+}
+dialog::backdrop {
+  background: #030812bb;
+  backdrop-filter: blur(5px);
+}
+dialog > header {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+  background: #132235;
+}
+dialog > header h2 {
+  font-size: 16px;
+}
+.dialog-content {
+  overflow: auto;
+  padding: 18px;
+  max-height: calc(min(86dvh, 850px) - 61px);
+}
+.dialog-content > h3 {
+  font-size: 16px;
+}
+.dialog-content > a {
+  font-size: 12px;
+}
+.compare {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.compare th,
+.compare td {
+  border-bottom: 1px solid var(--line);
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+.compare thead th {
+  color: var(--cyan);
+  font-size: 13px;
+}
+.compare tbody th {
+  color: var(--muted);
+  font-weight: 600;
+  width: 26%;
+}
+.compare td {
+  color: var(--sub);
+}
+.compare .source {
+  margin: -4px 0;
+}
+.compare .tag {
+  margin-top: 0;
+}
+.compare td .soft {
+  height: 31px;
+}
+.compare td .source {
+  padding: 7px;
+}
+.compare td .pairs {
+  display: none;
+}
+@media (max-width: 760px) {
+  .pick-filters,
+  .compare-pick {
+    grid-template-columns: 1fr;
+  }
+  .dialog-content {
+    padding: 14px;
+  }
+  .compare {
+    font-size: 11px;
+  }
+  .compare th,
+  .compare td {
+    padding: 6px;
+  }
+  .wire-row {
+    grid-template-columns: minmax(76px, 1fr) minmax(91px, 1fr) minmax(76px, 1fr);
+    padding: 10px 8px;
+    gap: 4px;
+  }
+  .wire-row .trace {
+    min-width: 7px;
+  }
+  .wire-row .wire {
+    font-size: 9px;
+    gap: 3px;
+  }
+  .wire-row .wire span:last-child {
+    display: none;
+  }
+  .wire-row .device {
+    font-size: 10px;
+  }
+  .wire-heading {
+    padding: 12px;
+  }
+  .inspector-block,
+  .coverage {
+    padding: 14px;
+  }
+  .oem-hero {
+    padding: 34px 20px;
+  }
+  .oem-hero h2 {
+    font-size: 34px;
+  }
+  .missing {
+    padding: 18px 20px;
+  }
+}
