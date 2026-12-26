@@ -11,4 +11,4 @@ Each invocation runs the full local gate and collects the production files from 
 
 After the first push, select **Deploy from a branch** in the repository's Pages settings, choose `gh-pages` and `/ (root)`. Open the published site under `/autotwin-l5/`. Check that `autotwin-build.json` reports the expected source commit and inspect a vehicle in the browser. The push alone cannot establish live delivery.
 
-If publication is blocked, serve `web/dist` locally under the same URL prefix and record the HTTP result and blocker. Keep all checking and building local. Do not start or poll hosted jobs.
+For a local preview run `uv run python deploy/preview.py` and open `http://127.0.0.1:4173/autotwin-l5/`. Use `--port 0` to choose an unused loopback port. To stop the preview press Ctrl+C. If publication is blocked, record the HTTP result and blocker. Keep all checking and building local. Do not start or poll hosted jobs.

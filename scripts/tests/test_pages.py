@@ -2,9 +2,13 @@
 
 import json
 import subprocess
+from http.server import ThreadingHTTPServer
+from threading import Thread
 
+import httpx
 import pytest
 
+from deploy import preview
 from deploy.pages import BRANCH, MANIFEST, check_name, collect, git, publish
 
 
@@ -99,3 +103,30 @@ def test_collect_requires_current_catalogue(tmp_path):
 def test_decline_private_or_unsafe_assets(name):
     with pytest.raises(ValueError):
         check_name(name)
+
+
+def test_local_preview_at_production_prefix(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (tmp_path / "outside.txt").write_text("private")
+    (dist / "index.html").write_text("site")
+    (dist / "app.js").write_text("void 0")
+    monkeypatch.setattr(preview, "DIST", dist)
+    with ThreadingHTTPServer(("127.0.0.1", 0), preview.Preview) as server:
+        thread = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+        try:
+            with httpx.Client(
+                base_url=f"http://127.0.0.1:{server.server_port}", trust_env=False
+            ) as client:
+                assert client.get("/autotwin-l5/").text == "site"
+                script = client.head("/autotwin-l5/app.js?v=1")
+                assert (
+                    script.status_code == 200
+                    and script.headers["content-type"] == "text/javascript"
+                )
+                assert client.get("/app.js").status_code == 404
+                assert client.get("/autotwin-l5/%2e%2e/outside.txt").status_code == 404
+        finally:
+            server.shutdown()
+            thread.join()
