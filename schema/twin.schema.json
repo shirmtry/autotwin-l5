@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AutoTwin L5 source document (v1)",
+  "oneOf": [
+    {"$ref": "#/$defs/Vehicle"},
+    {"$ref": "#/$defs/Mechanical"},
+    {"$ref": "#/$defs/Electrical"}
+  ],
+  "$defs": {
+    "Id": {"type": "string", "minLength": 1, "not": {"pattern": "[^a-zA-Z0-9_-]"}},
+    "VehicleId": {
+      "type": "string", "minLength": 1, "maxLength": 120,
+      "not": {"pattern": "[^a-z0-9_-]|^(index|con|nul|aux|prn|com[1-9]|lpt[1-9])$"}
+    },
+    "Text": {"type": "string", "pattern": "\\S"},
+    "OptionalText": {"anyOf": [{"$ref": "#/$defs/Text"}, {"type": "null"}]},
+    "Positive": {"type": "number", "exclusiveMinimum": 0},
+    "Date": {"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "Source": {
+      "type": "object",
+      "required": ["source_url", "license", "retrieved_at", "confidence"],
+      "properties": {
+        "source_url": {"type": "string", "pattern": "^https://[^/\\s]+", "format": "uri"},
+        "license": {"$ref": "#/$defs/Text"},
+        "retrieved_at": {"$ref": "#/$defs/Date"},
+        "confidence": {"enum": ["verified", "estimated"]},
+        "method": {"$ref": "#/$defs/Text"}
+      },
+      "if": {"properties": {"confidence": {"const": "estimated"}}},
+      "then": {"required": ["method"]}
+    },
+    "Unknown": {
+      "type": "object", "additionalProperties": false,
+      "required": ["field", "source_url", "license", "retrieved_at", "confidence"],
+      "properties": {
+        "field": {"$ref": "#/$defs/Text"},
+        "source_url": {"type": "null"}, "license": {"type": "null"}, "retrieved_at": {"type": "null"},
+        "confidence": {"const": "unknown"}
+      }
+    },
+    "Reference": {
+      "type": "object",
+      "required": ["source_url", "license", "retrieved_at", "confidence"],
+      "properties": {
+        "source_url": {"type": "string", "pattern": "^https://github.com/shirmtry/autotwin-l5(/|$)", "format": "uri"},
+        "license": {"const": "Apache-2.0"},
+        "retrieved_at": {"$ref": "#/$defs/Date"},
+        "confidence": {"const": "reference"}
+      }
+    },
+    "Identity": {
+      "type": "object",
+      "required": ["id", "make", "model", "year", "trim", "market", "engine", "transmission", "body", "powertrain"],
+      "properties": {
+        "id": {"$ref": "#/$defs/VehicleId"},
+        "make": {"$ref": "#/$defs/Text"},
+        "model": {"$ref": "#/$defs/Text"},
+        "year": {"type": "integer", "minimum": 1886, "maximum": 9999},
+        "trim": {"$ref": "#/$defs/OptionalText"},
+        "market": {"$ref": "#/$defs/Text"},
+        "engine": {"$ref": "#/$defs/OptionalText"},
+        "transmission": {"enum": ["AT", "CVT", "DCT", "e-CVT", "1-speed"]},
+        "body": {"enum": ["sedan", "hatchback", "SUV", "MPV", "pickup", "wagon", "coupe", "van", null]},
+        "powertrain": {"enum": ["gasoline", "diesel", "hybrid", "BEV", "PHEV", null]},
+        "notes": {"$ref": "#/$defs/Text"}
+      },
+      "if": {"properties": {"transmission": {"const": "1-speed"}}},
+      "then": {"properties": {"powertrain": {"const": "BEV"}}}
+    },
+    "Vehicle": {
+      "allOf": [{"$ref": "#/$defs/Identity"}, {"$ref": "#/$defs/Source"}],
+      "properties": {
+        "make": {"not": {"const": "AutoTwin"}},
+        "sources": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/Source", "unevaluatedProperties": false}}
+      },
+      "unevaluatedProperties": false
+    },
+    "ReferenceVehicle": {
+      "allOf": [{"$ref": "#/$defs/Identity"}, {"$ref": "#/$defs/Reference"}],
+      "required": ["mass_kg", "length_m", "width_m", "height_m", "wheelbase_m", "max_drive_n", "max_brake_n", "max_steer_rad"],
+      "properties": {
+        "make": {"const": "AutoTwin"}, "trim": {"type": "string"}, "engine": {"type": "string"},
+        "body": {"type": "string"}, "powertrain": {"type": "string"},
+        "mass_kg": {"$ref": "#/$defs/Positive"}, "length_m": {"$ref": "#/$defs/Positive"},
+        "width_m": {"$ref": "#/$defs/Positive"}, "height_m": {"$ref": "#/$defs/Positive"},
+        "wheelbase_m": {"$ref": "#/$defs/Positive"}, "max_drive_n": {"$ref": "#/$defs/Positive"},
+        "max_brake_n": {"$ref": "#/$defs/Positive"}, "max_steer_rad": {"$ref": "#/$defs/Positive", "exclusiveMaximum": 1.5707963267948966}
+      },
+      "unevaluatedProperties": false
+    },
+    "Node": {
+      "$ref": "#/$defs/Reference",
+      "required": ["id", "name", "name_vi", "kind"],
+      "properties": {
+        "id": {"$ref": "#/$defs/Id"},
+        "name": {"$ref": "#/$defs/Text"},
+        "name_vi": {"$ref": "#/$defs/Text"}
+      }
+    },
+    "MechanicalNode": {
+      "$ref": "#/$defs/Node",
+      "required": ["parent", "joint", "xyz_m"],
+      "properties": {
+        "kind": {"enum": ["System", "Assembly", "Part", "Fastener"]},
+        "parent": {"$ref": "#/$defs/Id"},
+        "joint": {"$ref": "#/$defs/Text"},
+        "xyz_m": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"enum": ["Part", "Fastener"]}}},
+          "then": {
+            "required": ["material", "mass_kg", "quantity", "size_m"],
+            "properties": {
+              "material": {"$ref": "#/$defs/Text"},
+              "mass_kg": {"$ref": "#/$defs/Positive"},
+              "quantity": {"type": "integer", "minimum": 1},
+              "size_m": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/Positive"}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "Fastener"}}},
+          "then": {
+            "required": ["type", "thread", "length_mm", "grade", "torque_nm"],
+            "properties": {
+              "type": {"$ref": "#/$defs/Text"}, "thread": {"$ref": "#/$defs/OptionalText"},
+              "length_mm": {"$ref": "#/$defs/Positive"}, "grade": {"$ref": "#/$defs/OptionalText"},
+              "torque_nm": {"anyOf": [{"$ref": "#/$defs/Positive"}, {"type": "null"}]}
+            },
+            "if": {"properties": {"type": {"not": {"pattern": "[Cc][Ll][Ii][Pp]"}}}},
+            "then": {"properties": {"thread": {"type": "string"}, "grade": {"type": "string"}, "torque_nm": {"type": "number"}}}
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Mechanical": {
+      "type": "object", "additionalProperties": false, "required": ["vehicle", "mechanical"],
+      "properties": {
+        "vehicle": {"$ref": "#/$defs/ReferenceVehicle"},
+        "mechanical": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/MechanicalNode"}}
+      }
+    },
+    "ElectricalNode": {
+      "$ref": "#/$defs/Node",
+      "properties": {
+        "kind": {"enum": ["ECU", "Sensor", "Actuator", "Splice", "Ground", "Fuse", "Relay", "Connector", "Pin", "Wire", "Bus", "Message", "Signal"]},
+        "details": {"type": "object"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"enum": ["Fuse", "Relay"]}}},
+          "then": {"required": ["rating_a"], "properties": {"rating_a": {"$ref": "#/$defs/Positive"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "Connector"}}},
+          "then": {"required": ["device"], "properties": {"device": {"$ref": "#/$defs/Id"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"const": "Pin"}}},
+          "then": {
+            "required": ["connector", "number"],
+            "properties": {
+              "connector": {"$ref": "#/$defs/Id"},
+              "number": {"$ref": "#/$defs/Text"},
+              "open_reason": {"$ref": "#/$defs/Text"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "Wire"}}},
+          "then": {
+            "required": ["a", "b", "area_mm2", "color", "length_m"],
+            "properties": {
+              "a": {"$ref": "#/$defs/Id"}, "b": {"$ref": "#/$defs/Id"},
+              "area_mm2": {"$ref": "#/$defs/Positive"}, "color": {"$ref": "#/$defs/Text"},
+              "length_m": {"$ref": "#/$defs/Positive"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "Bus"}}},
+          "then": {
+            "required": ["protocol", "members"],
+            "properties": {
+              "protocol": {"enum": ["CAN", "LIN", "Automotive Ethernet"]},
+              "members": {"type": "array", "items": {"$ref": "#/$defs/Id"}, "minItems": 2, "uniqueItems": true}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "Message"}}},
+          "then": {
+            "required": ["bus", "sender"],
+            "properties": {"bus": {"$ref": "#/$defs/Id"}, "sender": {"$ref": "#/$defs/Id"}}
+          }
+        },
+        {
+          "if": {"properties": {"kind": {"const": "Signal"}}},
+          "then": {
+            "required": ["message", "unit"],
+            "properties": {"message": {"$ref": "#/$defs/Id"}, "unit": {"$ref": "#/$defs/Text"}}
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Electrical": {
+      "type": "object", "additionalProperties": false, "required": ["id", "electrical"],
+      "properties": {
+        "id": {"$ref": "#/$defs/VehicleId"},
+        "electrical": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/ElectricalNode"}}
+      }
+    }
+  }
+}

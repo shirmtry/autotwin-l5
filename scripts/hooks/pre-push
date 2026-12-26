@@ -1,0 +1,16 @@
+#!/bin/sh
+# AutoTwin L5 local check. Keep the worktree aligned with the commit being pushed.
+set -eu
+while read -r local_ref local_oid remote_ref remote_oid; do
+    if [ "$remote_ref" = refs/heads/main ]; then
+        if [ "$local_oid" != "$(git rev-parse HEAD)" ]; then
+            echo "Check out the exact commit to publish to main." >&2
+            exit 1
+        fi
+        if [ -n "$(git status --porcelain)" ]; then
+            echo "Commit or save worktree changes before publishing main." >&2
+            exit 1
+        fi
+        uv run python scripts/check.py </dev/null
+    fi
+done
