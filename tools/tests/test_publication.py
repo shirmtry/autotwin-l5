@@ -87,7 +87,7 @@ def test_id_matches_filename(tmp_path: Path) -> None:
         load_catalog(tmp_path)
 
 
-@pytest.mark.parametrize("key", ["lpt1", "com9", "index\n", "demo\n", "name/../path"])
+@pytest.mark.parametrize("key", ["lpt1", "com9", "index\n", "demo\n", "name/../path", "simulation"])
 def test_ids_safe_for_windows_and_web(key: str) -> None:
     with pytest.raises(ValueError):
         check({**OEM, "id": key}, "Vehicle")
