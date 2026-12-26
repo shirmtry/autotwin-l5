@@ -2,7 +2,7 @@
 
 Use UTF-8 JSON. All field names below are required unless marked optional. IDs are unique in their vehicle across both trees, match ^[A-Za-z0-9_-]+$ and use lower-case for vehicle filenames. Reference IDs are ref-sedan and ref-suv.
 
-Vehicle IDs have at most 120 characters. Reserve `index` for the web catalogue and Windows device names like `con` or `com1`. The build overwrites its generated SQLite database, catalogue index and vehicle files. It retires obsolete generated vehicles listed in the preceding index. Keep authored data under `data/`.
+Vehicle IDs have at most 120 characters. Reserve `index` for the web catalogue, `simulation` for the simulation report and Windows device names like `con` or `com1`. The build overwrites its generated SQLite database, catalogue index and vehicle files. It retires obsolete generated vehicles listed in the preceding index. Keep authored data under `data/`.
 
 Every vehicle, mechanical node and electrical node includes these four flat fields (P).
 
@@ -14,7 +14,11 @@ Every vehicle, mechanical node and electrical node includes these four flat fiel
 
 ## Validation and reporting
 
-Run `python -m tools.build` from the repository root. Add `--minimum N` to require at least N vehicles, including design vehicles. Each reference needs both files and a working circuit analysis hook. Do not publish incomplete file pairs. The SQLite table `vehicles(id, document)` holds the same UTF-8 documents as the site. The `nodes(vehicle_id, id, kind, name, name_vi, record)` table indexes their mechanical and electrical records.
+Running `uv run python -m tools.build` requires each declared reference design to have both JSON files. Use `--root PATH` for an isolated catalogue. The same Python design modules check `PATH/data/` and publish under `PATH/build/` and `PATH/web/public/generated/`. Invalid input leaves earlier outputs untouched. The Python `build()` helper also accepts partial catalogues for unit tests and standalone analysis. Pass `require_designs=True` for the CLI's completeness check.
+
+For each reference vehicle, `tools/reference.py` maps the vehicle ID to a pair consisting of a zero-argument mechanical document generator and independent per-system counts of parts and fasteners. Adopt the same ID in `data.reference.electrical.design.DESIGNS`. New OEM makes need only data files. The publication checks run `inspect_inventory(document, counts)`, `validate(vehicle, electrical)` and `validate_geometry(electrical, mechanical)` on the published inputs. They check fastener placement, individual quantities, mass ownership and endpoint distance alongside the electrical analysis. Then the builder compares the vehicle and every record by ID and field with both generated designs. This catches extra buses, missing sealed cavities and altered assembly details even if mass and voltage stay within tolerance. Reordering the document alone does not affect these checks. The generator commands in `scripts/check.py` additionally enforce reproducible source formatting and order.
+
+Add `--minimum N` to require at least N vehicles, including design vehicles. The SQLite table `vehicles(id, document)` holds the same UTF-8 documents as the site. The `nodes(vehicle_id, id, kind, name, name_vi, record)` table indexes their mechanical and electrical records.
 
 Coverage is a record count, expressed as a percentage and rounded to six decimals. Each vehicle contributes one identity record. Additional source links are evidence for that same identity, never extra verified records. Each reference mechanical or electrical node counts once, regardless of quantity. An unavailable OEM section counts as one unknown slot because its actual number of parts or wires is unknown. Count one slot per missing identity attribute, each of the eight unavailable dynamic or dimensional parameters, each applicable system in tools/build.py and each electrical record type. If the powertrain is unavailable count both combustion and battery systems conservatively. The percentage is not an estimate of the fraction of all physical OEM components verified. A 100% reference score describes only the declared design.
 

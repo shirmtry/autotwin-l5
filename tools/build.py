@@ -6,10 +6,10 @@ import math
 import sqlite3
 from collections import Counter
 from contextlib import closing
-from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .reference import validate_design, verify_design_set
 from .validate import (
     KINDS,
     ROOT,
@@ -110,12 +110,7 @@ def document(vehicle: dict, mechanical: list, electrical: list) -> dict:
     if vehicle["confidence"] == "reference":
         metrics = mechanical_metrics(vehicle, mechanical)
         electrical_links(electrical)
-        # Supplied by the reference harness. Never publish a reference without circuit checks.
-        harness = import_module("data.reference.electrical.validate")
-
-        metrics["electrical"] = harness.validate(vehicle, electrical)
-        if not isinstance(metrics["electrical"], dict):
-            raise ValueError("circuit analysis must return a metrics object")
+        metrics["electrical"] = validate_design(vehicle, mechanical, electrical)
         unknown = []
     else:
         if mechanical or electrical:
@@ -223,7 +218,7 @@ def previous_ids(output: Path) -> set[str]:
 
 def generated_vehicle(path: Path) -> bool:
     """A simulation report or a manually replaced file must survive a rebuild."""
-    if path.is_symlink() or not path.is_file() or path.stem == "index":
+    if path.is_symlink() or not path.is_file() or path.stem in {"index", "simulation"}:
         return False
     try:
         doc = json.loads(path.read_bytes())
@@ -243,8 +238,14 @@ def build(
     output: Path = ROOT / "web/public/generated",
     db: Path = ROOT / "build/autotwin.sqlite",
     minimum: int = 0,
+    *,
+    require_designs: bool = False,
 ) -> list[dict]:
     catalog = load_catalog(data)
+    if require_designs:
+        verify_design_set(
+            {d["vehicle"]["id"] for d in catalog if d["vehicle"]["confidence"] == "reference"}
+        )
     if len(catalog) < minimum:
         raise ValueError(f"expected >= {minimum} vehicles, got {len(catalog)}")
     index = [{**d["vehicle"], "coverage": d["coverage"]} for d in catalog]
@@ -268,8 +269,23 @@ def build(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--minimum", type=int, default=0, help="Reject incomplete catalogues")
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=ROOT,
+        help="Read data/ and write build/ and web/public/generated/ under this root",
+    )
     args = parser.parse_args()
-    index = build(minimum=args.minimum)
+    try:
+        index = build(
+            args.root / "data",
+            args.root / "web/public/generated",
+            args.root / "build/autotwin.sqlite",
+            minimum=args.minimum,
+            require_designs=True,
+        )
+    except ValueError as error:
+        parser.error(str(error))
     for item in index:
         print(item["id"], encode(item["coverage"]))
     print(f"Validated and indexed {len(index)} vehicle(s).")
