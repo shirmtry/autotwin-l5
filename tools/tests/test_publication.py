@@ -85,3 +85,31 @@ def test_id_matches_filename(tmp_path: Path) -> None:
     put(tmp_path, "demo", id="other")
     with pytest.raises(ValueError, match="filename"):
         load_catalog(tmp_path)
+
+
+@pytest.mark.parametrize("key", ["lpt1", "com9", "index\n", "demo\n", "name/../path"])
+def test_ids_safe_for_windows_and_web(key: str) -> None:
+    with pytest.raises(ValueError):
+        check({**OEM, "id": key}, "Vehicle")
+
+
+def test_rebuild_reproducible_and_removes_only_retired_output(tmp_path: Path) -> None:
+    source = tmp_path / "data"
+    web = tmp_path / "site"
+    db = tmp_path / "build" / "catalog.sqlite"
+    put(source, "demo")
+    put(source, "manual")
+    build(source, web, db)
+    first = db.read_bytes()
+    extra = web / "simulation.json"
+    extra.write_text("{}", encoding="utf-8")
+    build(source, web, db)
+    assert first == db.read_bytes()
+    (web / "manual.json").write_text("{}", encoding="utf-8")
+    build(tmp_path / "empty", web, db)
+    assert (source / "demo" / "demo.json").exists()
+    assert not (web / "demo.json").exists()
+    assert (web / "manual.json").read_bytes() == b"{}"
+    assert extra.read_bytes() == b"{}"
+    with closing(sqlite3.connect(db)) as con:
+        assert not con.execute("SELECT * FROM vehicles").fetchall()

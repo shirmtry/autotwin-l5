@@ -2,6 +2,8 @@
 
 Use UTF-8 JSON. All field names below are required unless marked optional. IDs are unique in their vehicle across both trees, match ^[A-Za-z0-9_-]+$ and use lower-case for vehicle filenames. Reference IDs are ref-sedan and ref-suv.
 
+Vehicle IDs have at most 120 characters. Reserve `index` for the web catalogue and Windows device names like `con` or `com1`. The build overwrites its generated SQLite database, catalogue index and vehicle files. It retires obsolete generated vehicles listed in the preceding index. Keep authored data under `data/`.
+
 Every vehicle, mechanical node and electrical node includes these four flat fields (P).
 
 - source_url is an https URL, license describes rights or permitted use, retrieved_at is YYYY-MM-DD, confidence is verified, reference, estimated or unknown. Estimated also requires nonempty method. Unknown has null source_url, license, retrieved_at and empty data. Reference uses Apache-2.0 and the project URL https://github.com/shirmtry/autotwin-l5 .

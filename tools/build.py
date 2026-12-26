@@ -8,6 +8,7 @@ from collections import Counter
 from contextlib import closing
 from importlib import import_module
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .validate import (
     KINDS,
@@ -146,7 +147,7 @@ def load_catalog(data: Path = ROOT / "data") -> list[dict]:
             catalog.append(document(tree["vehicle"], tree["mechanical"], harness["electrical"]))
         except ValueError as error:
             raise ValueError(f"{filename}: {error}") from error
-    for path in sorted(data.glob("*/*.json")):
+    for path in sorted(data.glob("*/*.json"), key=Path.as_posix):
         vehicle = read(path, "Vehicle")
         catalog.append(document(vehicle, [], []))
     vehicles = [d["vehicle"] for d in catalog]
@@ -165,18 +166,23 @@ def encode(data) -> str:
 
 
 def save_database(db_path: Path, documents: dict[str, str]) -> None:
+    """Build fresh so page layout and change counters do not depend on previous data."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=db_path.parent) as stage:
+        fresh = Path(stage) / "catalog.sqlite"
+        write_database(fresh, documents)
+        fresh.replace(db_path)
+
+
+def write_database(db_path: Path, documents: dict[str, str]) -> None:
     with closing(sqlite3.connect(db_path)) as db, db:
         db.execute("PRAGMA foreign_keys = ON")
-        db.execute(
-            "CREATE TABLE IF NOT EXISTS vehicles (id TEXT PRIMARY KEY, document TEXT NOT NULL)"
-        )
-        db.execute("""CREATE TABLE IF NOT EXISTS nodes (
+        db.execute("CREATE TABLE vehicles (id TEXT PRIMARY KEY, document TEXT NOT NULL)")
+        db.execute("""CREATE TABLE nodes (
             vehicle_id TEXT REFERENCES vehicles(id) ON DELETE CASCADE, id TEXT,
             kind TEXT NOT NULL, name TEXT NOT NULL, name_vi TEXT NOT NULL, record TEXT NOT NULL,
             PRIMARY KEY(vehicle_id, id))""")
-        db.execute("CREATE INDEX IF NOT EXISTS by_kind ON nodes(vehicle_id,kind)")
-        db.execute("DELETE FROM vehicles")
+        db.execute("CREATE INDEX by_kind ON nodes(vehicle_id,kind)")
         db.executemany("INSERT INTO vehicles VALUES(?,?)", documents.items())
         for key, raw in documents.items():
             doc = json.loads(raw)
@@ -197,22 +203,65 @@ def save_database(db_path: Path, documents: dict[str, str]) -> None:
             )
 
 
+def previous_ids(output: Path) -> set[str]:
+    """Only retire generated files named in the preceding catalogue index."""
+    manifest = output / "index.json"
+    if not manifest.is_file():
+        return set()
+    try:
+        index = json.loads(manifest.read_bytes())
+    except ValueError:
+        return set()
+    if not isinstance(index, list):
+        return set()
+    return {
+        item["id"]
+        for item in index
+        if isinstance(item, dict) and isinstance(item.get("id"), str) and "coverage" in item
+    }
+
+
+def generated_vehicle(path: Path) -> bool:
+    """A simulation report or a manually replaced file must survive a rebuild."""
+    if path.is_symlink() or not path.is_file() or path.stem == "index":
+        return False
+    try:
+        doc = json.loads(path.read_bytes())
+    except ValueError:
+        return False
+    fields = {"vehicle", "coverage", "unknown", "metrics", "mechanical", "electrical"}
+    return (
+        isinstance(doc, dict)
+        and doc.keys() == fields
+        and isinstance(doc["vehicle"], dict)
+        and doc["vehicle"].get("id") == path.stem
+    )
+
+
 def build(
-    data=ROOT / "data",
-    output=ROOT / "web/public/generated",
-    db=ROOT / "build/autotwin.sqlite",
-    minimum=0,
+    data: Path = ROOT / "data",
+    output: Path = ROOT / "web/public/generated",
+    db: Path = ROOT / "build/autotwin.sqlite",
+    minimum: int = 0,
 ) -> list[dict]:
     catalog = load_catalog(data)
     if len(catalog) < minimum:
         raise ValueError(f"expected >= {minimum} vehicles, got {len(catalog)}")
     index = [{**d["vehicle"], "coverage": d["coverage"]} for d in catalog]
     documents = {d["vehicle"]["id"]: encode(d) for d in catalog}
-    save_database(db, documents)
+    retired = previous_ids(output) - documents.keys()
     output.mkdir(parents=True, exist_ok=True)
-    for key, raw in documents.items():
-        (output / f"{key}.json").write_text(raw, encoding="utf-8")
-    (output / "index.json").write_text(encode(index), encoding="utf-8")
+    with TemporaryDirectory(dir=output.parent) as stage:
+        folder = Path(stage)
+        for key, raw in documents.items():
+            (folder / f"{key}.json").write_text(raw, encoding="utf-8")
+        (folder / "index.json").write_text(encode(index), encoding="utf-8")
+        save_database(db, documents)
+        for key in (*documents, "index"):
+            (folder / f"{key}.json").replace(output / f"{key}.json")
+    for path in output.glob("*.json"):
+        if path.stem in retired and generated_vehicle(path):
+            path.unlink()
     return index
 
 

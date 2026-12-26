@@ -7,8 +7,11 @@
     {"$ref": "#/$defs/Electrical"}
   ],
   "$defs": {
-    "Id": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
-    "VehicleId": {"type": "string", "pattern": "^[a-z0-9_-]+$", "maxLength": 120, "not": {"enum": ["index", "con", "nul", "aux", "prn"]}},
+    "Id": {"type": "string", "minLength": 1, "not": {"pattern": "[^a-zA-Z0-9_-]"}},
+    "VehicleId": {
+      "type": "string", "minLength": 1, "maxLength": 120,
+      "not": {"pattern": "[^a-z0-9_-]|^(index|con|nul|aux|prn|com[1-9]|lpt[1-9])$"}
+    },
     "Text": {"type": "string", "pattern": "\\S"},
     "OptionalText": {"anyOf": [{"$ref": "#/$defs/Text"}, {"type": "null"}]},
     "Positive": {"type": "number", "exclusiveMinimum": 0},
