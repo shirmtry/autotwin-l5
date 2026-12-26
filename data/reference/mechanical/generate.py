@@ -9,6 +9,7 @@ from tools.validate import check, check_ids, mechanical_metrics
 
 from .cabin import cabin, climate, information, low_voltage, restraint
 from .combustion import automatic, cooling, engine, fuel_exhaust
+from .inspection import SEDAN_COUNTS, inspect_inventory
 from .inventory import SOURCE, Inventory
 from .running_gear import front_drive, steering, wheel_stations
 from .structure import chassis, shell
@@ -77,6 +78,7 @@ def publish(folder: Path, document: dict, *, verify: bool) -> None:
     check(document, "Mechanical")
     check_ids([vehicle, *nodes])
     metrics = mechanical_metrics(vehicle, nodes)
+    inspect_inventory(document, SEDAN_COUNTS)
     output = folder / (vehicle["id"] + ".json")
     rendered = encode(document)
     if verify:
@@ -97,6 +99,8 @@ def main() -> None:
     )
     args = parser.parse_args()
     try:
+        if args.check and {p.stem for p in HERE.glob("*.json")} != {SEDAN["id"]}:
+            raise ValueError("Mechanical JSON files differ from declared vehicle list")
         publish(HERE, sedan(), verify=args.check)
     except ValueError as exc:
         parser.error(str(exc))
