@@ -6,6 +6,7 @@ import math
 import sqlite3
 from collections import Counter
 from contextlib import closing
+from importlib import import_module
 from pathlib import Path
 
 from .validate import (
@@ -109,9 +110,9 @@ def document(vehicle: dict, mechanical: list, electrical: list) -> dict:
         metrics = mechanical_metrics(vehicle, mechanical)
         electrical_links(electrical)
         # Supplied by the reference harness. Never publish a reference without circuit checks.
-        from data.reference.electrical.validate import validate
+        harness = import_module("data.reference.electrical.validate")
 
-        metrics["electrical"] = validate(vehicle, electrical)
+        metrics["electrical"] = harness.validate(vehicle, electrical)
         if not isinstance(metrics["electrical"], dict):
             raise ValueError("circuit analysis must return a metrics object")
         unknown = []
@@ -142,9 +143,7 @@ def load_catalog(data: Path = ROOT / "data") -> list[dict]:
         tree = read(mechanical / filename, "Mechanical")
         harness = read(electrical / filename, "Electrical")
         try:
-            catalog.append(
-                document(tree["vehicle"], tree["mechanical"], harness["electrical"])
-            )
+            catalog.append(document(tree["vehicle"], tree["mechanical"], harness["electrical"]))
         except ValueError as error:
             raise ValueError(f"{filename}: {error}") from error
     for path in sorted(data.glob("*/*.json")):
@@ -219,9 +218,7 @@ def build(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--minimum", type=int, default=0, help="Reject incomplete catalogues"
-    )
+    parser.add_argument("--minimum", type=int, default=0, help="Reject incomplete catalogues")
     args = parser.parse_args()
     index = build(minimum=args.minimum)
     for item in index:

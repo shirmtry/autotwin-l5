@@ -75,9 +75,7 @@ def mechanical_metrics(vehicle: dict, nodes: list[dict]) -> dict:
         method = node["joint"].strip().lower()
         if method in {"unknown", "none", "n/a", "?", "tbd"}:
             raise ValueError(f"{key}: unexplained joint")
-        if method == "fastener" and not any(
-            kinds[k] == "Fastener" for k in children[key]
-        ):
+        if method == "fastener" and not any(kinds[k] == "Fastener" for k in children[key]):
             raise ValueError(f"{key}: missing fastener")
     if vehicle["wheelbase_m"] >= vehicle["length_m"]:
         raise ValueError("wheelbase exceeds vehicle envelope")
